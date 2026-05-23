@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Idiomas IA - Tradutor Bilíngue</title>
+    <style>
+        :root {
+            --bg-color: #0b132b;
+            --card-bg: #1c2541;
+            --text-color: #ffffff;
+            --input-bg: #f0f4f8;
+            --input-text: #1c2541;
+            --btn-blue: #3a86ff;
+            --btn-blue-hover: #2a6ed2;
+            --btn-danger: #ff007f;
+            --border-color: #3a86ff;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            font-size: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background-color: var(--card-bg);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        select, input, textarea {
+            width: 100%;
+            padding: 15px;
+            border-radius: 30px;
+            border: none;
+            font-size: 16px;
+            background-color: var(--input-bg);
+            color: var(--input-text);
+            outline: none;
+            font-weight: 500;
+        }
+
+        textarea {
+            border-radius: 15px;
+            height: 100px;
+            resize: none;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        button {
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-translate {
+            background-color: var(--btn-blue);
+            color: white;
+            padding: 12px 30px;
+            border-radius: 25px;
+        }
+
+        .btn-translate:hover {
+            background-color: var(--btn-blue-hover);
+        }
+
+        .btn-icon {
+            background-color: var(--btn-blue);
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+        }
+
+        .btn-icon:hover {
+            background-color: var(--btn-blue-hover);
+            transform: scale(1.05);
+        }
+
+        .output-box {
+            width: 100%;
+            min-height: 100px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 18px;
+            margin-bottom: 20px;
+        }
+
+        .output-box small {
+            display: block;
+            margin-top: 10px;
+            color: #8da9c4;
+            font-size: 14px;
+        }
+
+        /* Responsividade */
+        @media (max-width: 600px) {
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+            .btn-translate, .btn-icon {
+                width: 100%;
+                border-radius: 25px;
+            }
+            .btn-icon {
+                height: 50px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🌏 Idiomas IA</h1>
+    </header>
+
+    <div class="container">
+        
+        <div class="form-group">
+            <select id="translation-direction" onchange="atualizarPlaceholders()">
+                <option value="pt-en">Português ➔ Inglês</option>
+                <option value="en-pt">Inglês ➔ Português</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <textarea id="source-text" placeholder="Digite sua mensagem em português..."></textarea>
+        </div>
+
+        <div class="controls">
+            <button class="btn-translate" onclick="executarTraducao()">Traduzir</button>
+            <button class="btn-icon" id="btn-mic" onclick="capturarVoz()" title="Falar no Microfone">🎙️</button>
+            <button class="btn-icon" onclick="falarTextoTraduzido()" title="Ouvir Tradução">🔊</button>
+        </div>
+
+        <div class="output-box">
+            <span id="translation-result">A tradução aparecerá aqui...</span>
+        </div>
+
+    </div>
+
+    <script>
+        // Armazena o último texto que foi traduzido com sucesso para o motor de áudio usar
+        let ultimoTextoTraduzido = "";
+
+        // Altera visualmente o placeholder para ajudar o usuário saber o que digitar
+        function atualizarPlaceholders() {
+            const direcao = document.getElementById('translation-direction').value;
+            const inputTexto = document.getElementById('source-text');
+            
+            if (direcao === "pt-en") {
+                inputTexto.placeholder = "Digite sua mensagem em português...";
+            } else {
+                inputTexto.placeholder = "Type your message in English...";
+            }
+        }
+
+        // --- MOTOR DE TRADUÇÃO ONLINE (API) ---
+       async function executarTraducao() {
+    const textoOriginal = document.getElementById('source-text').value.trim();
+    const direcao = document.getElementById('translation-direction').value;
+    const output = document.getElementById('translation-result');
+
+    if (!textoOriginal) {
+        output.innerText = direcao === "pt-en" ? "Por favor, digite um texto." : "Please, type some text.";
+        return;
+    }
+
+    output.innerHTML = "Traduzindo... 🔄";
+
+    // --- BANCO DE DADOS DE SEGURANÇA (Caso a API demore) ---
+    const dicionarioSeguranca = {
+        "eu amo você": "I love you",
+        "eu amo vc": "I love you",
+        "olá": "Hello",
+        "bom dia": "Good morning",
+        "obrigado": "Thank you",
+        "i love you": "Eu amo você",
+        "hello": "Olá",
+        "good morning": "Bom dia"
+    };
+
+    const textoMinusculo = textoOriginal.toLowerCase();
+
+    // Divide a direção ("pt-en" vira deOrigem="pt" e paraDestino="en")
+    const [deOrigem, paraDestino] = direcao.split('-');
+
+    try {
+        // Tenta buscar na internet em tempo real
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(textoOriginal)}&langpair=${deOrigem}|${paraDestino}`;
+        
+        // Coloca um limite de tempo de 3 segundos para a internet responder
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 3000);
+
+        const resposta = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
+        
+        const dados = await resposta.json();
+
+        if (dados.responseData && dados.responseData.translatedText && !dados.responseData.translatedText.includes("MYMEMORY WARNING")) {
+            ultimoTextoTraduzido = dados.responseData.translatedText;
+            output.innerHTML = `<strong>${ultimoTextoTraduzido}</strong>`;
+            return; // Sucesso total online!
+        }
+        
+        throw new Error("API indisponível ou lenta, acionando segurança local.");
+
+    } catch (erro) {
+        console.log(erro.message);
+        
+        // Se a internet falhar ou demorar, o sistema usa o banco de dados local imediatamente!
+        if (dicionarioSeguranca[textoMinusculo]) {
+            ultimoTextoTraduzido = dicionarioSeguranca[textoMinusculo];
+            output.innerHTML = `<strong>${ultimoTextoTraduzido}</strong><br><small style="color: #00b894;">(Modo de Segurança Local)</small>`;
+        } else {
+            // Se for uma palavra nova que não está no dicionário de segurança
+            output.innerHTML = `<strong>${textoOriginal}</strong><br><small style="color: #ffeaa7;">(Sem conexão: repetiu o original)</small>`;
+            ultimoTextoTraduzido = textoOriginal;
+        }
+    }
+}
+        // --- MOTOR DE ÁUDIO (TEXT-TO-SPEECH) ---
+        function falarTextoTraduzido() {
+            const direcao = document.getElementById('translation-direction').value;
+            
+            if (!ultimoTextoTraduzido) {
+                alert("Traduza um texto primeiro para poder ouvir!");
+                return;
+            }
+
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel(); // Limpa a fila de áudios pendentes
+                const utterance = new SpeechSynthesisUtterance(ultimoTextoTraduzido);
+                
+                // Se traduziu de PT para EN, a voz do áudio tem que falar em Inglês (en-US)
+                // Se traduziu de EN para PT, a voz do áudio tem que falar em Português (pt-BR)
+                utterance.lang = (direcao === "pt-en") ? "en-US" : "pt-BR";
+                
+                window.speechSynthesis.speak(utterance);
+            } else {
+                alert("Seu navegador não suporta a reprodução de áudio.");
+            }
+        }
+
+        // --- MOTOR DE MICROFONE (SPEECH-TO-TEXT) ---
+        function capturarVoz() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            
+            if (!SpeechRecognition) {
+                alert("O reconhecimento de voz não funciona neste navegador. Use o Google Chrome.");
+                return;
+            }
+
+            const recognition = new SpeechRecognition();
+            const botaoMic = document.getElementById('btn-mic');
+            const direcao = document.getElementById('translation-direction').value;
+
+            // Define o idioma que o microfone vai escutar de acordo com o idioma selecionado na origem
+            // Se "pt-en", o microfone escuta em Português. Se "en-pt", ele escuta em Inglês.
+            recognition.lang = (direcao === "pt-en") ? "pt-BR" : "en-US";
+            recognition.interimResults = false;
+
+            // Feedback visual de gravação (Fica rosa/vermelho piscante)
+            botaoMic.style.backgroundColor = "var(--btn-danger)";
+            botaoMic.innerText = "🛑";
+            recognition.start();
+
+            recognition.onresult = function(event) {
+                const resultadoTexto = event.results[0][0].transcript;
+                document.getElementById('source-text').value = resultadoTexto;
+                
+                // Dispara a tradução automática após terminar de falar!
+                executarTraducao();
+            };
+
+            // Reseta o botão para o estado normal azul
+            recognition.onspeechend = function() {
+                recognition.stop();
+                botaoMic.style.backgroundColor = "var(--btn-blue)";
+                botaoMic.innerText = "🎙️";
+            };
+
+            recognition.onerror = function() {
+                recognition.stop();
+                botaoMic.style.backgroundColor = "var(--btn-blue)";
+                botaoMic.innerText = "🎙️";
+            };
+        }
+    </script>
+</body>
+</html>
